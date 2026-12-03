@@ -38,12 +38,17 @@
  */
 
 #include "usb_dev.h"
+#include "usb_names.h"
 #if F_CPU >= 20000000 && defined(NUM_ENDPOINTS)
 
 #include "kinetis.h"
 //#include "HardwareSerial.h"
 #include "usb_mem.h"
+#if defined(MRCC_USB_MIDI12_SERIAL)
+usb_packet_t * usb_malloc_rx(void); // in usb_mem.c
+#endif
 #include <string.h> // for memset
+#include <avr/eeprom.h>
 
 // This code has a known bug with compiled with -O2 optimization on gcc 5.4.1
 // https://forum.pjrc.com/threads/53574-Teensyduino-1-43-Beta-2?p=186177&viewfull=1#post186177
@@ -174,6 +179,7 @@ static void endpoint0_transmit(const void *data, uint32_t len)
 
 static uint8_t reply_buffer[8];
 
+
 static void usb_setup(void)
 {
 	const uint8_t *data = NULL;
@@ -185,6 +191,7 @@ static void usb_setup(void)
 	const uint8_t *cfg;
 	int i;
 
+
 	switch (setup.wRequestAndType) {
 	  case 0x0500: // SET_ADDRESS
 		break;
@@ -193,6 +200,11 @@ static void usb_setup(void)
 		usb_configuration = setup.wValue;
 		reg = &USB0_ENDPT1;
 		cfg = usb_endpoint_config_table;
+#if defined(MRCC_USB_MIDI12_SERIAL)
+		// MRCC: clear this BEFORE freeing below, or usb_free hands the freed buffers
+		// to receive banks that get overwritten further down (leaking them).
+		usb_rx_memory_needed = 0;
+#endif
 		// clear all BDT entries, free any allocated memory...
 		for (i=4; i < (NUM_ENDPOINTS+1)*4; i++) {
 			if (table[i].desc & BDT_OWN) {
@@ -1081,7 +1093,11 @@ void usb_isr(void)
 					// packets, so a flood of incoming data on 1 endpoint
 					// doesn't starve the others if the user isn't reading
 					// it regularly
+#if defined(MRCC_USB_MIDI12_SERIAL)
+					packet = usb_malloc_rx(); // MRCC: leaves the TX reserve alone (see usb_mem.c)
+#else
 					packet = usb_malloc();
+#endif
 					if (packet) {
 						b->addr = packet->buf;
 						b->desc = BDT_DESC(64,
@@ -1165,7 +1181,9 @@ void usb_isr(void)
 
 }
 
-
+#ifdef MRCC_UPDATE_USB_DESCRIPTORS
+static int deviceDescriptorsAreUpdated = 0;
+#endif
 
 void usb_init(void)
 {
@@ -1175,6 +1193,13 @@ void usb_init(void)
 	//serial_print("usb_init\n");
 
 	usb_init_serialnumber();
+
+#ifdef MRCC_UPDATE_USB_DESCRIPTORS
+	if (!deviceDescriptorsAreUpdated) {
+		updateDeviceDescriptors();
+		deviceDescriptorsAreUpdated = 1;
+	}
+#endif
 
 	for (i=0; i < (NUM_ENDPOINTS+1)*4; i++) {
 		table[i].desc = 0;
