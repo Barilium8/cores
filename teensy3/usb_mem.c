@@ -106,6 +106,12 @@ usb_packet_t * usb_malloc_rx(void)
 {
 	return usb_malloc_keep(USB_TX_RESERVE);
 }
+
+// 0 = usb_malloc() fails: usb_midi_write_packed() would wait for the USB interrupt to free one.
+uint32_t usb_packets_free(void)
+{
+	return usb_buffers_free;
+}
 #endif
 
 // for the receive endpoints to request memory
