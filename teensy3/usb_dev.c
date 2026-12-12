@@ -1026,6 +1026,9 @@ void usb_isr(void)
 #endif
 			if (stat & 0x08) { // transmit
 				usb_free(packet);
+				// MRCC: an interrupt above this one (the MRCC clock) can call usb_tx(). In the middle of
+				// this its packet was lost, or tx_state got wrong. (usb_free() turns interrupts on again.)
+				__disable_irq();
 				packet = tx_first[endpoint];
 				if (packet) {
 					//serial_print("tx packet\n");
@@ -1067,6 +1070,7 @@ void usb_isr(void)
 						break;
 					}
 				}
+				__enable_irq();
 			} else { // receive
 				packet->len = b->desc >> 16;
 				if (packet->len > 0) {
