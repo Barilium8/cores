@@ -577,7 +577,7 @@ let me know?  http://forum.pjrc.com/forums/4-Suggestions-amp-Bug-Reports
 #elif defined(MRCC_USB_MIDI12_SERIAL)
   #define VENDOR_ID	  	0x16C0 // via "VOTI" PJRC USB Vendor 
   #define PRODUCT_ID	0xC100 // MRCC 0xC100(49408), PJRC PID=1140-1239 dec  FYI NDLR is 0x0489(1167) 	
-  #define BCD_DEVICE	0x0213 // +1 with the USB network, so that the PC reads the descriptors again
+  #define BCD_DEVICE	0x0212 // keep, also with the USB network: going from 0x0213 back to 0x0212 (an older version) made Windows 11 lose the MIDI ports until its MIDI service restarts
   /* ***************************************************************************************
   //   NOTE:  FYI These strings are modified in file  usb_descriptors.c in C:\Github\MRCC
   // **************************************************************************************/
