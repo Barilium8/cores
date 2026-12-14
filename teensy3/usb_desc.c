@@ -591,7 +591,12 @@ static uint8_t flightsim_report_desc[] = {
 #define MULTITOUCH_INTERFACE_DESC_SIZE	0
 #endif
 
-#define CONFIG_DESC_SIZE		MULTITOUCH_INTERFACE_DESC_POS+MULTITOUCH_INTERFACE_DESC_SIZE
+#ifdef NCM_INTERFACE
+#define NCM_INTERFACE_DESC_SIZE		8+9+5+5+13+6+7+9+9+7+7
+#else
+#define NCM_INTERFACE_DESC_SIZE		0
+#endif
+#define CONFIG_DESC_SIZE		(MULTITOUCH_INTERFACE_DESC_POS+MULTITOUCH_INTERFACE_DESC_SIZE+NCM_INTERFACE_DESC_SIZE)
 
 
 
@@ -1570,6 +1575,22 @@ static uint8_t config_descriptor[CONFIG_DESC_SIZE] = {
         MULTITOUCH_SIZE, 0,                     // wMaxPacketSize
         1,                                      // bInterval
 #endif // KEYMEDIA_INTERFACE
+#ifdef NCM_INTERFACE
+	// interface association: CDC, network control model
+	8, 11, NCM_INTERFACE, 2, 0x02, 0x0D, 0x00, 0,
+	// control interface
+	9, 4, NCM_INTERFACE, 0, 1, 0x02, 0x0D, 0x00, NCM_STRING_NAME,
+	5, 0x24, 0x00, 0x10, 0x01,                              // header, CDC 1.10
+	5, 0x24, 0x06, NCM_INTERFACE, NCM_INTERFACE+1,          // union
+	13, 0x24, 0x0F, NCM_STRING_MAC, 0, 0, 0, 0, LSB(NCM_MTU_FRAME), MSB(NCM_MTU_FRAME), 0, 0, 0, // ethernet
+	6, 0x24, 0x1A, 0x00, 0x01, 0x00,                        // NCM 1.00, no extras
+	7, 5, NCM_NOTIFY_ENDPOINT | 0x80, 0x03, 16, 0, 16,
+	// data interface: 0 = off, 1 = on
+	9, 4, NCM_INTERFACE+1, 0, 0, 0x0A, 0x00, 0x01, 0,
+	9, 4, NCM_INTERFACE+1, 1, 2, 0x0A, 0x00, 0x01, 0,
+	7, 5, NCM_TX_ENDPOINT | 0x80, 0x02, 64, 0, 0,
+	7, 5, NCM_RX_ENDPOINT, 0x02, 64, 0, 0,
+#endif
 };
 
 
@@ -1659,6 +1680,13 @@ extern struct usb_string_descriptor_struct usb_string_serial_number
         extern struct usb_string_descriptor_struct usb_string_midi_port16
                 __attribute__ ((weak, alias("usb_string_midi_port16_default")));
 #endif
+#endif
+
+#ifdef NCM_INTERFACE
+static struct { uint8_t len, type; uint16_t s[12]; } usb_string_ncm_mac = { 2+24, 3, // the PC's side
+	{'0','2','4','D','5','2','4','3','4','3','0','1'} };
+static struct { uint8_t len, type; uint16_t s[12]; } usb_string_ncm_name = { 2+24, 3,
+	{'M','R','C','C',' ','N','e','t','w','o','r','k'} };
 #endif
 
 struct usb_string_descriptor_struct string0 = {
@@ -1848,6 +1876,10 @@ usb_descriptor_list_t usb_descriptor_list[] = {
 	//wValue, wIndex, address,          length
 	{0x0100, 0x0000, device_descriptor, sizeof(device_descriptor)},
 	{0x0200, 0x0000, config_descriptor, sizeof(config_descriptor)},
+#ifdef NCM_INTERFACE
+	{0x0300 + NCM_STRING_MAC,  0x0409, (const uint8_t *)&usb_string_ncm_mac, 0},
+	{0x0300 + NCM_STRING_NAME, 0x0409, (const uint8_t *)&usb_string_ncm_name, 0},
+#endif
 #ifdef SEREMU_INTERFACE
 	{0x2200, SEREMU_INTERFACE, seremu_report_desc, sizeof(seremu_report_desc)},
 	{0x2100, SEREMU_INTERFACE, config_descriptor+SEREMU_HID_DESC_OFFSET, 9},

@@ -577,7 +577,7 @@ let me know?  http://forum.pjrc.com/forums/4-Suggestions-amp-Bug-Reports
 #elif defined(MRCC_USB_MIDI12_SERIAL)
   #define VENDOR_ID	  	0x16C0 // via "VOTI" PJRC USB Vendor 
   #define PRODUCT_ID	0xC100 // MRCC 0xC100(49408), PJRC PID=1140-1239 dec  FYI NDLR is 0x0489(1167) 	
-  #define BCD_DEVICE	0x0212
+  #define BCD_DEVICE	0x0213 // +1 with the USB network, so that the PC reads the descriptors again
   /* ***************************************************************************************
   //   NOTE:  FYI These strings are modified in file  usb_descriptors.c in C:\Github\MRCC
   // **************************************************************************************/
@@ -589,7 +589,18 @@ let me know?  http://forum.pjrc.com/forums/4-Suggestions-amp-Bug-Reports
   #define EP0_SIZE		64
   #define NUM_ENDPOINTS         5
   #define NUM_USB_BUFFERS	30
-  #define NUM_INTERFACE		3
+  #define NUM_INTERFACE		5
+  // USB network (CDC-NCM) after the MIDI interface. Its endpoints are NOT in NUM_ENDPOINTS:
+  // usb_ncm.c runs them with its own buffers, the packet pool is full.
+  #define NCM_INTERFACE         3       // 3 = control, 4 = data
+  #define NCM_NOTIFY_ENDPOINT   6
+  #define NCM_RX_ENDPOINT       7
+  #define NCM_TX_ENDPOINT       8
+  #define NCM_NUM_ENDPOINTS     3
+  #define NCM_STRING_MAC        0x40
+  #define NCM_STRING_NAME       0x41
+  #define NCM_NTB_SIZE          2048
+  #define NCM_MTU_FRAME         1514
   #define CDC_IAD_DESCRIPTOR	1
   #define CDC_STATUS_INTERFACE	0
   #define CDC_DATA_INTERFACE	1	// Serial

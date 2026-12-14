@@ -70,7 +70,17 @@ typedef volatile struct {
 } bdt_t;
 
 __attribute__ ((section(".usbdescriptortable"), used))
-static bdt_t table[(NUM_ENDPOINTS+1)*4];
+#ifndef NCM_NUM_ENDPOINTS
+#define NCM_NUM_ENDPOINTS 0
+#endif
+static bdt_t table[(NUM_ENDPOINTS+1+NCM_NUM_ENDPOINTS)*4];
+#ifdef NCM_INTERFACE // usb_ncm.c
+void usb_ncm_reset(void *bdt);
+void usb_ncm_configured(void);
+void usb_ncm_token(uint32_t stat);
+int usb_ncm_setup(uint16_t request, uint16_t value, uint16_t index, uint16_t length, const uint8_t **data, uint32_t *datalen);
+void usb_ncm_setup_out(const uint8_t *buf);
+#endif
 
 static usb_packet_t *rx_first[NUM_ENDPOINTS];
 static usb_packet_t *rx_last[NUM_ENDPOINTS];
@@ -192,6 +202,11 @@ static void usb_setup(void)
 	int i;
 
 
+#ifdef NCM_INTERFACE
+	i = usb_ncm_setup(setup.wRequestAndType, setup.wValue, setup.wIndex, setup.wLength, &data, &datalen);
+	if (i == 1) goto send; // answered (datalen 0 = just OK)
+	if (i == 2) return;    // the data is still to come
+#endif
 	switch (setup.wRequestAndType) {
 	  case 0x0500: // SET_ADDRESS
 		break;
@@ -285,6 +300,9 @@ static void usb_setup(void)
 			}
 #endif
 		}
+#ifdef NCM_INTERFACE
+		usb_ncm_configured();
+#endif
 		break;
 	  case 0x0880: // GET_CONFIGURATION
 		reply_buffer[0] = usb_configuration;
@@ -661,6 +679,12 @@ static void usb_control(uint32_t stat)
 			}
 			endpoint0_transmit(NULL, 0);
 		}
+#ifdef NCM_INTERFACE
+		if (setup.wRequestAndType == 0x8621) { // SET_NTB_INPUT_SIZE
+			usb_ncm_setup_out(buf);
+			endpoint0_transmit(NULL, 0);
+		}
+#endif
 #ifdef KEYBOARD_INTERFACE
 		if (setup.word1 == 0x02000921 && setup.word2 == ((1<<16)|KEYBOARD_INTERFACE)) {
 			keyboard_leds = buf[0];
@@ -988,6 +1012,10 @@ void usb_isr(void)
 		endpoint = stat >> 4;
 		if (endpoint == 0) {
 			usb_control(stat);
+#ifdef NCM_INTERFACE
+		} else if (endpoint > NUM_ENDPOINTS) {
+			usb_ncm_token(stat);
+#endif
 		} else {
 			bdt_t *b = stat2bufferdescriptor(stat);
 			usb_packet_t *packet = (usb_packet_t *)((uint8_t *)(b->addr) - 8);
@@ -1138,6 +1166,9 @@ void usb_isr(void)
 		table[index(0, RX, ODD)].addr = ep0_rx1_buf;
 		table[index(0, TX, EVEN)].desc = 0;
 		table[index(0, TX, ODD)].desc = 0;
+#ifdef NCM_INTERFACE
+		usb_ncm_reset((void *)&table[(NUM_ENDPOINTS+1)*4]);
+#endif
 
 		// activate endpoint 0
 		USB0_ENDPT0 = USB_ENDPT_EPRXEN | USB_ENDPT_EPTXEN | USB_ENDPT_EPHSHK;
@@ -1196,6 +1227,10 @@ void usb_init(void)
 	//serial_begin(BAUD2DIV(115200));
 	//serial_print("usb_init\n");
 
+#ifdef MRCC_DEADMAN // bench builds only, see src/web/deadman.c
+	void deadman_start(void);
+	deadman_start();
+#endif
 	usb_init_serialnumber();
 
 #ifdef MRCC_UPDATE_USB_DESCRIPTORS
@@ -1209,6 +1244,9 @@ void usb_init(void)
 		table[i].desc = 0;
 		table[i].addr = 0;
 	}
+#ifdef NCM_INTERFACE
+	usb_ncm_reset((void *)&table[(NUM_ENDPOINTS+1)*4]);
+#endif
 
 	// this basically follows the flowchart in the Kinetis
 	// Quick Reference User Guide, Rev. 1, 03/2012, page 141
