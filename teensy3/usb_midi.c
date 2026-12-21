@@ -308,6 +308,23 @@ uint32_t usb_midi_read_message(void)
 	return n;
 }
 
+// MRCC: the next USB-MIDI event, without taking it (0 = none waiting). While the MRCC holds the PC off for a full
+// output it still reads the real-time msgs (clock, Start, Stop) at the head of what waits: they never wait (12/21/2026)
+uint32_t usb_midi_peek_message(void)
+{
+	if (!rx_packet) {
+		if (!usb_configuration) return 0;
+		rx_packet = usb_rx(MIDI_RX_ENDPOINT);
+		if (!rx_packet) return 0;
+		if (rx_packet->len == 0) {
+			usb_free(rx_packet);
+			rx_packet = NULL;
+			return 0;
+		}
+	}
+	return ((uint32_t *)rx_packet->buf)[rx_packet->index/4];
+}
+
 int usb_midi_read(uint32_t channel)
 {
 	uint32_t n, index, ch, type1, type2, b1;

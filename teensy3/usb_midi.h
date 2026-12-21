@@ -57,6 +57,7 @@ void usb_midi_flush_output(void);
 int usb_midi_read(uint32_t channel);
 uint32_t usb_midi_available(void);
 uint32_t usb_midi_read_message(void);
+uint32_t usb_midi_peek_message(void); // MRCC: the next event without taking it (0 = none)
 extern uint8_t usb_midi_msg_cable;
 extern uint8_t usb_midi_msg_channel;
 extern uint8_t usb_midi_msg_type;
